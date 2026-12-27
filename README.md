@@ -64,7 +64,7 @@ Hold <kbd>⌘</kbd> and drag a tile. A blue mark shows where it will land.
 **StatPeek itself never goes online.** Even network speed comes from byte counters macOS already keeps on your Mac.
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph mac["Your Mac"]
         os["macOS counters<br/>CPU, memory, GPU, storage,<br/>battery, network bytes"]
         app["<b>StatPeek</b><br/>sandboxed<br/><b>no network permission</b>"]
