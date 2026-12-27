@@ -4,6 +4,8 @@ import Foundation
 /// measured yet, or is not available on this Mac.
 struct Readings: Equatable {
     var cpu: Double?
+    /// The load of each core, in the order macOS numbers them.
+    var cores: [Double]?
     var memory: MemoryReading?
     var gpu: Double?
     var storage: StorageReading?

@@ -15,13 +15,13 @@ func drawScreenshots() throws {
                    0.27, 0.34, 0.29, 0.23, 0.21, 0.26, 0.44, 0.52, 0.39, 0.31, 0.27, 0.25, 0.22, 0.28, 0.33, 0.30, 0.24,
                    0.21, 0.19, 0.25, 0.29, 0.26, 0.23]
     let readings = Readings(
-        cpu: 0.23, memory: .init(used: 11_166_914_970, total: 17_179_869_184), gpu: 0.14,
+        cpu: 0.23, cores: [0.48, 0.41, 0.36, 0.29, 0.34, 0.26, 0.15, 0.09, 0.06, 0.03], memory: .init(used: 11_166_914_970, total: 17_179_869_184), gpu: 0.14,
         storage: .init(free: 188_000_000_000, total: 494_000_000_000),
         battery: .init(fraction: 0.82, status: "On battery"),
         network: .init(down: 2_400_000, up: 340_000)
     )
     let mac = MacInfo(title: "MacBook Pro, M2 Pro", cpuCores: "6 performance and 4 efficiency cores",
-                      cpuCoresShort: "10 cores", gpuCores: "16 cores")
+                      cpuCoresShort: "10 cores", gpuCores: "16 cores", efficiencyCores: [0, 1, 2, 3], coreCount: 10)
 
     for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
         for (layoutName, hidden, moved) in [("panel", StatKind.battery, false), ("custom", .storage, true)] {

@@ -52,4 +52,13 @@ import Testing
     let second = cpu.read()
     let load = try #require(second)
     #expect((0...1).contains(load))
+
+    var cores = CoreReader()
+    _ = cores.read()
+    Thread.sleep(forTimeInterval: 0.3)
+    let reading = cores.read()
+    let loads = try #require(reading)
+    #expect(loads.count == ProcessInfo.processInfo.processorCount)
+    #expect(loads.allSatisfy { (0...1).contains($0) })
+    #expect(CoreReader.efficiencyCores().allSatisfy { $0 < loads.count })
 }

@@ -9,6 +9,7 @@ final class AppSettings: ObservableObject {
         static let refreshInterval = "refreshInterval"
         static let autoCheck = "autoCheckForUpdates"
         static let lastCheck = "lastUpdateCheck"
+        static let cpuHistory = "cpuHistory"
         static func shows(_ kind: StatKind) -> String { "show.\(kind.rawValue)" }
     }
 
@@ -39,6 +40,12 @@ final class AppSettings: ObservableObject {
     var lastUpdateCheck: Date? {
         get { defaults.object(forKey: Key.lastCheck) as? Date }
         set { defaults.set(newValue, forKey: Key.lastCheck) }
+    }
+
+    /// The CPU graph as it was when the panel last closed.
+    var cpuHistory: [Double] {
+        get { defaults.object(forKey: Key.cpuHistory) as? [Double] ?? [] }
+        set { defaults.set(newValue, forKey: Key.cpuHistory) }
     }
 
     init(defaults: UserDefaults = .standard) {

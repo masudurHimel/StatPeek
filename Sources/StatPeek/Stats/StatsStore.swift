@@ -5,6 +5,9 @@ import Foundation
 /// CPU load and network speed compare two moments. So that both have a value as
 /// soon as the panel opens, their counters are noted once at launch and once
 /// when the panel closes. Nothing runs in between.
+///
+/// The CPU graph carries on from where it was when the panel last closed, also
+/// after a restart.
 @MainActor
 final class StatsStore: ObservableObject {
     static let historyLength = 40
@@ -18,6 +21,7 @@ final class StatsStore: ObservableObject {
 
     private let settings: AppSettings
     private var cpu = CPUReader()
+    private var cores = CoreReader()
     private var network = NetworkReader()
     private var timer: Timer?
 
@@ -26,7 +30,7 @@ final class StatsStore: ObservableObject {
     init(settings: AppSettings) {
         self.settings = settings
         readings = Readings()
-        cpuHistory = []
+        cpuHistory = settings.cpuHistory.suffix(Self.historyLength)
         mac = .current
         unavailable = Set([
             BatteryReader.read() == nil ? StatKind.battery : nil,
@@ -52,7 +56,6 @@ final class StatsStore: ObservableObject {
 
     func start() {
         guard !isRunning else { return }
-        cpuHistory = []
         // The first values cover the time since the counters were noted. A
         // second reading follows quickly, so the panel shows this moment.
         read()
@@ -68,10 +71,12 @@ final class StatsStore: ObservableObject {
         timer?.invalidate()
         timer = nil
         noteCounters()
+        settings.cpuHistory = cpuHistory
     }
 
     private func noteCounters() {
         _ = cpu.read()
+        _ = cores.read()
         _ = network.read()
     }
 
@@ -92,6 +97,7 @@ final class StatsStore: ObservableObject {
         var next = Readings()
         if shown.contains(.cpu) {
             next.cpu = cpu.read() ?? readings.cpu
+            next.cores = cores.read() ?? readings.cores
             if let load = next.cpu { cpuHistory = (cpuHistory + [load]).suffix(Self.historyLength) }
         }
         if shown.contains(.memory) { next.memory = MemoryReader.read() }

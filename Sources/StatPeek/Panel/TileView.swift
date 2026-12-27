@@ -28,6 +28,9 @@ struct TileView: View {
         case .cpu:
             title("CPU", readings.cpu.map(Format.percent))
             Sparkline(values: history).frame(height: 44).padding(.vertical, 5)
+            CoreBars(loads: readings.cores ?? [], efficiencyCores: mac.efficiencyCores, count: mac.coreCount)
+                .frame(height: 32)
+                .padding(.bottom, 6)
             note(isWide ? mac.cpuCores : mac.cpuCoresShort)
         case .memory:
             title("Memory", readings.memory.map { Format.percent($0.fraction) })
@@ -113,7 +116,34 @@ struct TileView: View {
     }
 }
 
-/// CPU load since the panel opened, newest at the right, on a fixed 0–100% scale.
+/// One bar per core, filled to its load. Efficiency cores are teal and
+/// performance cores indigo.
+struct CoreBars: View {
+    var loads: [Double]
+    var efficiencyCores: Set<Int>
+    var count: Int
+
+    var body: some View {
+        HStack(spacing: count > 16 ? 1.5 : 3) {
+            ForEach(0..<count, id: \.self) { core in
+                let load = core < loads.count ? min(max(loads[core], 0), 1) : 0
+                Rectangle().fill(Palette.track)
+                    .overlay(alignment: .bottom) {
+                        GeometryReader { proxy in
+                            Rectangle()
+                                .fill(efficiencyCores.contains(core) ? Color.teal : .indigo)
+                                .frame(height: proxy.size.height * load)
+                                .frame(maxHeight: .infinity, alignment: .bottom)
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: count > 16 ? 1.5 : 3, style: .continuous))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The latest CPU readings, newest at the right, on a fixed 0–100% scale.
 struct Sparkline: View {
     var values: [Double]
 

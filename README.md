@@ -125,7 +125,7 @@ StatPeek asks for no permissions.
 
 | Stat | Where it comes from |
 | --- | --- |
-| CPU | Busy share of all cores since the last reading |
+| CPU | Busy share of all cores since the last reading. The graph shows the last 40 readings taken while the panel was open. Below it is a bar for each core: teal for efficiency cores, indigo for performance cores |
 | Memory | App, wired and compressed memory, the same parts Activity Monitor counts as used |
 | GPU | Utilization reported by the graphics driver. Apple does not document this value, so the tile hides itself if it is missing |
 | Storage | Free space on the startup disk, including space macOS can clear when needed |

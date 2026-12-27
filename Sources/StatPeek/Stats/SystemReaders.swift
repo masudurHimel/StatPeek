@@ -46,6 +46,60 @@ struct CPUReader {
     }
 }
 
+/// The load of each core between two readings.
+struct CoreReader {
+    private static let host = mach_host_self()
+    private var last: [CPUReader.Ticks]?
+
+    mutating func read() -> [Double]? {
+        guard let now = Self.ticks() else { return nil }
+        defer { last = now }
+        guard let last, last.count == now.count else { return nil }
+        return zip(last, now).map { CPUReader.load(from: $0, to: $1) ?? 0 }
+    }
+
+    private static func ticks() -> [CPUReader.Ticks]? {
+        var cores: natural_t = 0
+        var info: processor_info_array_t?
+        var count: mach_msg_type_number_t = 0
+        guard host_processor_info(host, PROCESSOR_CPU_LOAD_INFO, &cores, &info, &count) == KERN_SUCCESS, let info
+        else { return nil }
+        defer {
+            vm_deallocate(mach_task_self_, vm_address_t(UInt(bitPattern: info)),
+                          vm_size_t(Int(count) * MemoryLayout<integer_t>.stride))
+        }
+        return (0..<Int(cores)).map { core in
+            func value(_ state: Int32) -> UInt64 {
+                UInt64(UInt32(bitPattern: info[core * Int(CPU_STATE_MAX) + Int(state)]))
+            }
+            return CPUReader.Ticks(busy: value(CPU_STATE_USER) + value(CPU_STATE_SYSTEM) + value(CPU_STATE_NICE),
+                                   idle: value(CPU_STATE_IDLE))
+        }
+    }
+
+    /// The numbers of the efficiency cores. Empty on a Mac with one kind of core.
+    static func efficiencyCores() -> Set<Int> {
+        let cpus = IORegistryEntryFromPath(kIOMainPortDefault, "IODeviceTree:/cpus")
+        guard cpus != 0 else { return [] }
+        defer { IOObjectRelease(cpus) }
+        var iterator: io_iterator_t = 0
+        guard IORegistryEntryGetChildIterator(cpus, "IODeviceTree", &iterator) == KERN_SUCCESS else { return [] }
+        defer { IOObjectRelease(iterator) }
+
+        var found: Set<Int> = []
+        while case let core = IOIteratorNext(iterator), core != 0 {
+            defer { IOObjectRelease(core) }
+            func property(_ key: String) -> Any? {
+                IORegistryEntryCreateCFProperty(core, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue()
+            }
+            guard let type = property("cluster-type") as? Data, type.first == UInt8(ascii: "E"),
+                  let number = property("logical-cpu-id") as? NSNumber else { continue }
+            found.insert(number.intValue)
+        }
+        return found
+    }
+}
+
 enum MemoryReader {
     private static let host = mach_host_self()
 
@@ -213,13 +267,16 @@ struct MacInfo {
     var cpuCores: String
     var cpuCoresShort: String
     var gpuCores: String?
+    var efficiencyCores: Set<Int> = []
+    var coreCount = ProcessInfo.processInfo.processorCount
 
     static let current = MacInfo(
         title: [model(), sysctlString("machdep.cpu.brand_string")?.replacingOccurrences(of: "Apple ", with: "")]
             .compactMap { $0 }.joined(separator: ", "),
         cpuCores: coreSummary(),
         cpuCoresShort: "\(ProcessInfo.processInfo.processorCount) cores",
-        gpuCores: GPUReader.coreCount().map { "\($0) cores" }
+        gpuCores: GPUReader.coreCount().map { "\($0) cores" },
+        efficiencyCores: CoreReader.efficiencyCores()
     )
 
     private static func coreSummary() -> String {

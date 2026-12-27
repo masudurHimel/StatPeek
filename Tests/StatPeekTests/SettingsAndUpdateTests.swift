@@ -51,6 +51,24 @@ import UpdateProtocol
     store.stop()
 }
 
+@MainActor @Test func theGraphKeepsItsTrend() async throws {
+    let settings = AppSettings(defaults: MemoryDefaults())
+    settings.cpuHistory = [0.1, 0.2, 0.3]  // from before a restart
+    let store = StatsStore(settings: settings)
+    #expect(store.cpuHistory == [0.1, 0.2, 0.3])
+
+    try await Task.sleep(for: .milliseconds(200))
+    store.start()
+    store.stop()
+    let closed = store.cpuHistory
+    #expect(closed.count == 4 && closed.starts(with: [0.1, 0.2, 0.3]))
+    #expect(settings.cpuHistory == closed)
+
+    store.start()
+    #expect(store.cpuHistory.starts(with: closed))
+    store.stop()
+}
+
 @MainActor @Test func noUpdateCheckHappensUnlessAskedFor() async throws {
     let settings = AppSettings(defaults: MemoryDefaults())
     var checks = 0
