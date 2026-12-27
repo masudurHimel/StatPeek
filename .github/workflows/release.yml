@@ -1,0 +1,84 @@
+name: Release
+
+# Runs on every push to master, which in practice is a merged pull request.
+# It always tests and builds. It tags and publishes a release only when VERSION
+# names a version that has no tag yet.
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-master
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0  # so existing tags are visible
+
+      - name: Read VERSION
+        id: version
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::VERSION '$VERSION' is not in the form x.y.z"
+            exit 1
+          fi
+          echo "number=$VERSION" >> "$GITHUB_OUTPUT"
+          if git rev-parse "v$VERSION" >/dev/null 2>&1; then
+            echo "v$VERSION is already released."
+            echo "is_new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run tests
+        run: swift test
+
+      - name: Build the app and check the network policy
+        run: bash Scripts/make-app.sh --universal
+
+      - name: Write release notes
+        if: steps.version.outputs.is_new == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.number }}
+        run: |
+          # This version's section of the changelog.
+          awk -v v="$VERSION" '
+            index($0, "## [" v "]") == 1 {grab=1; next}
+            grab && /^## \[/ {exit}
+            grab {print}
+          ' CHANGELOG.md > notes.md
+          cat >> notes.md <<EOF
+
+          ## Install
+
+          1. Download \`StatPeek-$VERSION.zip\` below and unzip it.
+          2. Move \`StatPeek.app\` to \`/Applications\` and open it.
+
+          macOS will probably warn you the first time, because StatPeek is not notarized by Apple. Click **Done**, then open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
+
+          **StatPeek has no network access.** The optional update check runs in a separate helper and is off by default.
+          EOF
+
+      - name: Tag and publish
+        if: steps.version.outputs.is_new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.number }}
+        run: |
+          ditto -c -k --keepParent build/StatPeek.app "StatPeek-$VERSION.zip"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$VERSION" -m "StatPeek v$VERSION"
+          git push origin "v$VERSION"
+          gh release create "v$VERSION" "StatPeek-$VERSION.zip" \
+            --title "StatPeek v$VERSION" \
+            --latest \
+            --notes-file notes.md
