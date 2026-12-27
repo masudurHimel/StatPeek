@@ -31,6 +31,9 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     var isVisible: Bool { panel?.isVisible ?? false }
 
+    /// Builds the panel ahead of the first click, so that click opens it at once.
+    func prepare() { _ = ensurePanel() }
+
     func toggle(relativeTo statusItem: NSStatusItem) {
         if isVisible && !isClosing {
             hide()
@@ -95,12 +98,13 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     /// Follows the content's height, keeping the top edge under the menu bar.
     private func resize(toHeight height: CGFloat) {
-        guard let panel, height > 0, abs(panel.frame.height - height) > 0.5 else { return }
-        var frame = panel.frame
-        frame.origin.y = frame.maxY - height
-        frame.size.height = height
-        // Not during SwiftUI's own layout pass.
-        DispatchQueue.main.async {
+        // Not during SwiftUI's own layout pass. The frame is read inside the
+        // block, because the panel may be placed under the icon before it runs.
+        DispatchQueue.main.async { [weak self] in
+            guard let panel = self?.panel, height > 0, abs(panel.frame.height - height) > 0.5 else { return }
+            var frame = panel.frame
+            frame.origin.y = frame.maxY - height
+            frame.size.height = height
             panel.setFrame(frame, display: true)
             if panel.hasShadow { panel.invalidateShadow() }
         }

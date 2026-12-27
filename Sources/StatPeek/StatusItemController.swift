@@ -18,6 +18,7 @@ final class StatusItemController: NSObject {
         panelController = PanelController(store: store, settings: settings, updates: updates)
         super.init()
         panelController.onOpenSettings = { [weak self] in self?.settingsWindow.show() }
+        panelController.prepare()
 
         if let button = statusItem.button {
             button.image = Logo.menuBarImage()

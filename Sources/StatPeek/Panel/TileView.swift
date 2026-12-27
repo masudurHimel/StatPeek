@@ -8,8 +8,13 @@ struct TileView: View {
     var history: [Double]
     var mac: MacInfo
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content }
+            // Digits roll and bars glide to each new value.
+            .contentTransition(.numericText())
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.35), value: readings)
             .padding(.horizontal, 13)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

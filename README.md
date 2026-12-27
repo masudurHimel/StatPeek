@@ -32,7 +32,7 @@ Many system monitors add an item to the menu bar for every stat. On a laptop wit
 - **Your choice of stats.** Turn each one on or off in Settings.
 - **Tiles that fit themselves.** A row holds one or two tiles. A tile alone in its row takes the full width.
 - **Your order.** Hold <kbd>⌘</kbd> and drag a tile to move it. The layout is remembered.
-- **Quiet.** Stats are read only while the panel is open.
+- **Quiet.** Nothing is measured in the background while the panel is closed.
 - **Native.** Swift and SwiftUI, light and dark mode, no third-party code.
 
 ## Arrange the panel

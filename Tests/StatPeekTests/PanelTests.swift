@@ -23,6 +23,22 @@ struct PanelTests {
         try await Task.sleep(for: .seconds(seconds))
     }
 
+    @Test func theFirstOpenIsUnderTheIcon() async throws {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        defer { NSStatusBar.system.removeStatusItem(item) }
+        try await wait(0.3)
+        let controller = PanelController(store: store, settings: settings, updates: updates)
+        controller.show(relativeTo: item)
+        defer { controller.hide() }
+        try await wait(0.6)
+
+        let panel = try #require(controller.panel)
+        let button = try #require(item.button)
+        let icon = try #require(button.window).convertToScreen(button.convert(button.bounds, to: nil))
+        #expect(abs(panel.frame.maxY - (icon.minY - 6)) < 2)
+        #expect(panel.frame.minX <= icon.midX && icon.midX <= panel.frame.maxX)
+    }
+
     @Test func openingStartsReadingAndClosingStopsIt() async throws {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         defer { NSStatusBar.system.removeStatusItem(item) }

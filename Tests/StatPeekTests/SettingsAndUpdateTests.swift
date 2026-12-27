@@ -36,6 +36,21 @@ import UpdateProtocol
     #expect(!store.isRunning)
 }
 
+@MainActor @Test func everyValueIsThereAsSoonAsThePanelOpens() async throws {
+    let settings = AppSettings(defaults: MemoryDefaults())
+    settings.setShown(.network, true)
+    let store = StatsStore(settings: settings)
+    try await Task.sleep(for: .milliseconds(200))
+    store.start()
+    #expect(store.readings.cpu != nil && store.readings.network != nil)
+
+    // Also when it is closed and opened again at once.
+    store.stop()
+    store.start()
+    #expect(store.readings.cpu != nil && store.readings.network != nil)
+    store.stop()
+}
+
 @MainActor @Test func noUpdateCheckHappensUnlessAskedFor() async throws {
     let settings = AppSettings(defaults: MemoryDefaults())
     var checks = 0

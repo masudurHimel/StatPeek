@@ -1,6 +1,10 @@
 import Foundation
 
-/// Reads the stats that are switched on, and only while the panel is open.
+/// Reads the stats that are switched on while the panel is open.
+///
+/// CPU load and network speed compare two moments. So that both have a value as
+/// soon as the panel opens, their counters are noted once at launch and once
+/// when the panel closes. Nothing runs in between.
 @MainActor
 final class StatsStore: ObservableObject {
     static let historyLength = 40
@@ -28,6 +32,7 @@ final class StatsStore: ObservableObject {
             BatteryReader.read() == nil ? StatKind.battery : nil,
             GPUReader.read() == nil ? .gpu : nil,
         ].compactMap { $0 })
+        noteCounters()
         settings.onRefreshIntervalChange = { [weak self] in
             guard let self, self.isRunning else { return }
             self.schedule()
@@ -47,13 +52,9 @@ final class StatsStore: ObservableObject {
 
     func start() {
         guard !isRunning else { return }
-        // CPU and network speed compare two moments, so start fresh, then take
-        // the second reading quickly instead of after a whole interval.
-        cpu = CPUReader()
-        network = NetworkReader()
         cpuHistory = []
-        readings.cpu = nil
-        readings.network = nil
+        // The first values cover the time since the counters were noted. A
+        // second reading follows quickly, so the panel shows this moment.
         read()
         schedule()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
@@ -63,8 +64,15 @@ final class StatsStore: ObservableObject {
     }
 
     func stop() {
+        guard isRunning else { return }
         timer?.invalidate()
         timer = nil
+        noteCounters()
+    }
+
+    private func noteCounters() {
+        _ = cpu.read()
+        _ = network.read()
     }
 
     private func schedule() {
@@ -83,14 +91,14 @@ final class StatsStore: ObservableObject {
         let shown = self.shown
         var next = Readings()
         if shown.contains(.cpu) {
-            next.cpu = cpu.read()
+            next.cpu = cpu.read() ?? readings.cpu
             if let load = next.cpu { cpuHistory = (cpuHistory + [load]).suffix(Self.historyLength) }
         }
         if shown.contains(.memory) { next.memory = MemoryReader.read() }
         if shown.contains(.gpu) { next.gpu = GPUReader.read() }
         if shown.contains(.storage) { next.storage = StorageReader.read() }
         if shown.contains(.battery) { next.battery = BatteryReader.read() }
-        if shown.contains(.network) { next.network = network.read() }
+        if shown.contains(.network) { next.network = network.read() ?? readings.network }
         readings = next
     }
 }

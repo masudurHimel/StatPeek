@@ -11,6 +11,7 @@ First release.
 - Tiles for CPU, memory, GPU and storage, plus battery and network speed, which are off at first.
 - A tile alone in its row takes the full width, and a row holds at most two tiles.
 - ⌘-drag to move, pair or swap tiles. The layout is remembered, and Settings can reset it.
+- Every value is there as soon as the panel opens, and nothing is measured in the background while it is closed.
 - Settings for which stats to show, opening at login, and refreshing every 1, 2 or 5 seconds.
 - An update check in a separate helper: on request, or once a day if turned on. It is off by default.
 - The app is sandboxed without network permission, and every build checks that.
