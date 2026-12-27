@@ -6,59 +6,47 @@ import IOKit.ps
 // Every value here is read from macOS on this Mac. Nothing in this file, or in
 // this app, opens a network connection.
 
-/// CPU load between two readings, across all cores.
+/// The load of the CPU, and of each core, between two readings.
+///
+/// Both come from the per-core counters. `host_statistics` has a ready-made
+/// total, but macOS limits how often it is updated, so two readings close
+/// together can be identical.
 struct CPUReader {
     struct Ticks: Equatable {
         var busy: UInt64
         var idle: UInt64
     }
 
-    private static let host = mach_host_self()
-    private var last: Ticks?
+    struct Load: Equatable {
+        var total: Double
+        var cores: [Double]
+    }
 
-    mutating func read() -> Double? {
+    private static let host = mach_host_self()
+    private var last: [Ticks]?
+
+    mutating func read() -> Load? {
         guard let now = Self.ticks() else { return nil }
         defer { last = now }
         return last.flatMap { Self.load(from: $0, to: now) }
     }
 
-    /// Nil when nothing has passed, or in the rare reading where one of the
-    /// kernel's 32-bit counters has started again from zero.
-    static func load(from old: Ticks, to new: Ticks) -> Double? {
-        guard new.busy >= old.busy, new.idle >= old.idle else { return nil }
-        let busy = new.busy - old.busy, idle = new.idle - old.idle
-        guard busy + idle > 0 else { return nil }
-        return Double(busy) / Double(busy + idle)
-    }
-
-    private static func ticks() -> Ticks? {
-        var info = host_cpu_load_info()
-        var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info>.size / MemoryLayout<integer_t>.size)
-        let result = withUnsafeMutablePointer(to: &info) {
-            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-                host_statistics(host, HOST_CPU_LOAD_INFO, $0, &count)
-            }
+    /// Nil when no core has counted anything.
+    static func load(from old: [Ticks], to new: [Ticks]) -> Load? {
+        guard old.count == new.count else { return nil }
+        let changes = zip(old, new).map { old, new -> Ticks in
+            // In a rare reading, a 32-bit counter has started again from zero.
+            guard new.busy >= old.busy, new.idle >= old.idle else { return Ticks(busy: 0, idle: 0) }
+            return Ticks(busy: new.busy - old.busy, idle: new.idle - old.idle)
         }
-        guard result == KERN_SUCCESS else { return nil }
-        // cpu_ticks: user, system, idle, nice
-        let t = info.cpu_ticks
-        return Ticks(busy: UInt64(t.0) + UInt64(t.1) + UInt64(t.3), idle: UInt64(t.2))
-    }
-}
-
-/// The load of each core between two readings.
-struct CoreReader {
-    private static let host = mach_host_self()
-    private var last: [CPUReader.Ticks]?
-
-    mutating func read() -> [Double]? {
-        guard let now = Self.ticks() else { return nil }
-        defer { last = now }
-        guard let last, last.count == now.count else { return nil }
-        return zip(last, now).map { CPUReader.load(from: $0, to: $1) ?? 0 }
+        let busy = changes.reduce(0) { $0 + $1.busy }, idle = changes.reduce(0) { $0 + $1.idle }
+        guard busy + idle > 0 else { return nil }
+        return Load(total: Double(busy) / Double(busy + idle), cores: changes.map {
+            $0.busy + $0.idle > 0 ? Double($0.busy) / Double($0.busy + $0.idle) : 0
+        })
     }
 
-    private static func ticks() -> [CPUReader.Ticks]? {
+    private static func ticks() -> [Ticks]? {
         var cores: natural_t = 0
         var info: processor_info_array_t?
         var count: mach_msg_type_number_t = 0
@@ -72,7 +60,7 @@ struct CoreReader {
             func value(_ state: Int32) -> UInt64 {
                 UInt64(UInt32(bitPattern: info[core * Int(CPU_STATE_MAX) + Int(state)]))
             }
-            return CPUReader.Ticks(busy: value(CPU_STATE_USER) + value(CPU_STATE_SYSTEM) + value(CPU_STATE_NICE),
+            return Ticks(busy: value(CPU_STATE_USER) + value(CPU_STATE_SYSTEM) + value(CPU_STATE_NICE),
                                    idle: value(CPU_STATE_IDLE))
         }
     }
@@ -276,7 +264,7 @@ struct MacInfo {
         cpuCores: coreSummary(),
         cpuCoresShort: "\(ProcessInfo.processInfo.processorCount) cores",
         gpuCores: GPUReader.coreCount().map { "\($0) cores" },
-        efficiencyCores: CoreReader.efficiencyCores()
+        efficiencyCores: CPUReader.efficiencyCores()
     )
 
     private static func coreSummary() -> String {

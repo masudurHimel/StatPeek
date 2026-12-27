@@ -4,10 +4,13 @@ import Testing
 @testable import StatPeek
 
 @Test func cpuLoadIsTheBusyShareBetweenReadings() {
-    let old = CPUReader.Ticks(busy: 100, idle: 100)
-    #expect(CPUReader.load(from: old, to: .init(busy: 125, idle: 175)) == 0.25)
+    let old = [CPUReader.Ticks(busy: 100, idle: 100), .init(busy: 100, idle: 100)]
+    #expect(CPUReader.load(from: old, to: [.init(busy: 150, idle: 150), .init(busy: 100, idle: 200)])
+        == .init(total: 0.25, cores: [0.5, 0]))
     #expect(CPUReader.load(from: old, to: old) == nil)
-    #expect(CPUReader.load(from: old, to: .init(busy: 5, idle: 175)) == nil)
+    // A counter that started again from zero is left out.
+    #expect(CPUReader.load(from: old, to: [.init(busy: 5, idle: 175), .init(busy: 125, idle: 175)])
+        == .init(total: 0.25, cores: [0, 0.25]))
 }
 
 @Test func networkRateDividesByTime() {
@@ -51,14 +54,8 @@ import Testing
     Thread.sleep(forTimeInterval: 0.3)
     let second = cpu.read()
     let load = try #require(second)
-    #expect((0...1).contains(load))
-
-    var cores = CoreReader()
-    _ = cores.read()
-    Thread.sleep(forTimeInterval: 0.3)
-    let reading = cores.read()
-    let loads = try #require(reading)
-    #expect(loads.count == ProcessInfo.processInfo.processorCount)
-    #expect(loads.allSatisfy { (0...1).contains($0) })
-    #expect(CoreReader.efficiencyCores().allSatisfy { $0 < loads.count })
+    #expect((0...1).contains(load.total))
+    #expect(load.cores.count == ProcessInfo.processInfo.processorCount)
+    #expect(load.cores.allSatisfy { (0...1).contains($0) })
+    #expect(CPUReader.efficiencyCores().allSatisfy { $0 < load.cores.count })
 }

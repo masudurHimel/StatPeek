@@ -21,7 +21,6 @@ final class StatsStore: ObservableObject {
 
     private let settings: AppSettings
     private var cpu = CPUReader()
-    private var cores = CoreReader()
     private var network = NetworkReader()
     private var timer: Timer?
 
@@ -76,7 +75,6 @@ final class StatsStore: ObservableObject {
 
     private func noteCounters() {
         _ = cpu.read()
-        _ = cores.read()
         _ = network.read()
     }
 
@@ -96,8 +94,9 @@ final class StatsStore: ObservableObject {
         let shown = self.shown
         var next = Readings()
         if shown.contains(.cpu) {
-            next.cpu = cpu.read() ?? readings.cpu
-            next.cores = cores.read() ?? readings.cores
+            let load = cpu.read()
+            next.cpu = load?.total ?? readings.cpu
+            next.cores = load?.cores ?? readings.cores
             if let load = next.cpu { cpuHistory = (cpuHistory + [load]).suffix(Self.historyLength) }
         }
         if shown.contains(.memory) { next.memory = MemoryReader.read() }
